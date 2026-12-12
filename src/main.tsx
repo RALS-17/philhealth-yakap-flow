@@ -284,7 +284,7 @@ function BranchPicker() {
           <div className="lp-hero-copy">
             <span className="lp-pill">
               <i className="lp-live" aria-hidden="true" />
-              Live in {liveCount} branches · {soonCount} more coming
+              {soonCount > 0 ? `Live in ${liveCount} branches · ${soonCount} more coming` : `Live in all ${liveCount} branches`}
             </span>
             <h1>
               Every PhilHealth benefit,

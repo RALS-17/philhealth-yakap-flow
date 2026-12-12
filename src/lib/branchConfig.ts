@@ -47,15 +47,37 @@ export const BRANCHES: BranchDef[] = [
     supabaseAnonKey: import.meta.env.VITE_GCMCL_SUPABASE_ANON_KEY as string | undefined,
     features: {},
   },
-  // Later: gcmct (talisay), gcmcb (bay), gcci (cancer-institute)
+  {
+    code: 'gcmct',
+    slug: 'talisay',
+    name: 'Global Care Talisay',
+    heroImage: 'login-talisay.jpg',
+    supabaseUrl: import.meta.env.VITE_GCMCT_SUPABASE_URL as string | undefined,
+    supabaseAnonKey: import.meta.env.VITE_GCMCT_SUPABASE_ANON_KEY as string | undefined,
+    features: {},
+  },
+  {
+    code: 'gcmcb',
+    slug: 'bay',
+    name: 'Global Care Bay',
+    heroImage: 'login-bay.jpg',
+    supabaseUrl: import.meta.env.VITE_GCMCB_SUPABASE_URL as string | undefined,
+    supabaseAnonKey: import.meta.env.VITE_GCMCB_SUPABASE_ANON_KEY as string | undefined,
+    features: {},
+  },
+  {
+    code: 'gcci',
+    slug: 'cancer-institute',
+    name: 'Global Care Cancer Institute',
+    heroImage: 'login-cancer-institute.jpg',
+    supabaseUrl: import.meta.env.VITE_GCCI_SUPABASE_URL as string | undefined,
+    supabaseAnonKey: import.meta.env.VITE_GCCI_SUPABASE_ANON_KEY as string | undefined,
+    features: {},
+  },
 ]
 
 /** Branches shown on the home page as "Coming soon" until they are added above. */
-export const COMING_SOON_BRANCHES: { code: string; name: string; heroImage?: string }[] = [
-  { code: 'gcmct', name: 'Global Care Talisay', heroImage: 'login-talisay.jpg' },
-  { code: 'gcmcb', name: 'Global Care Bay', heroImage: 'login-bay.jpg' },
-  { code: 'gcci', name: 'Global Care Cancer Institute', heroImage: 'login-cancer-institute.jpg' },
-]
+export const COMING_SOON_BRANCHES: { code: string; name: string; heroImage?: string }[] = []
 
 /** Path of the site inside the host (Vite "base"), without a trailing slash. */
 const BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')

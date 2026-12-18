@@ -20,8 +20,10 @@ import { BRANCH_CODE } from './branchConfig'
 export const SESSION_MAX_AGE_MS = 15 * 24 * 60 * 60 * 1000
 /** Warn when a paused session has less than this left. */
 export const SESSION_WARN_MS = 48 * 60 * 60 * 1000
-/** Staff can rename / reopen a finished record for this long (must match the SQL policy). */
-export const COMPLETION_EDIT_WINDOW_MS = 30 * 60 * 1000
+/** Staff can rename / reopen / delete a finished record for this long (must match the SQL policy). */
+export const COMPLETION_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000
+/** Same window, written for people ("24 hours"). */
+export const COMPLETION_EDIT_WINDOW_LABEL = '24 hours'
 
 const MAX_SESSIONS = 80
 const SESSIONS_KEY = 'gcare-benefits-sessions-v1' + '-' + BRANCH_CODE
@@ -1129,6 +1131,10 @@ export type SameDayHit = {
   programName: string
   at: string
   by?: string | null
+  /** Set for finished records, so the old record can be deleted. */
+  completion?: BenefitsCompletion
+  /** Set for paused / open sessions, so the old session can be deleted. */
+  sessionId?: string
 }
 
 /** Finished today or still open (paused) for a patient with the same name. */
@@ -1172,7 +1178,7 @@ export async function findSameDayRecords(
   for (const c of rows) {
     if (new Date(c.created_at).getTime() < midnight.getTime()) continue
     if (patientNameKey(c.patient_name) !== key) continue
-    hits.push({ kind: 'completed', programName: c.program_name, at: c.created_at, by: c.created_by ?? null })
+    hits.push({ kind: 'completed', programName: c.program_name, at: c.created_at, by: c.created_by ?? null, completion: c })
   }
   for (const s of openSessions) {
     if (patientNameKey(s.patientName) !== key) continue
@@ -1180,7 +1186,111 @@ export async function findSameDayRecords(
       kind: 'paused',
       programName: s.snapshot.programName || 'No program chosen yet',
       at: s.updatedAt || s.createdAt,
+      sessionId: s.id,
     })
   }
   return hits.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+}
+
+/* ------------------------------------------------------------------ */
+/* Yearly export + clean-up (admin Settings)                           */
+/* ------------------------------------------------------------------ */
+
+/** Every finished record of a branch, read page by page (no 2000-row limit). For the Excel download. */
+export async function fetchAllBenefitsCompletions(
+  siteCode: string,
+  onProgress?: (loaded: number) => void,
+): Promise<{ data: BenefitsCompletion[]; error: string | null }> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { data: [], error: 'The server connection is not configured.' }
+  }
+  const site = siteCode.toLowerCase()
+  const PAGE = 1000
+  const out: BenefitsCompletion[] = []
+  let from = 0
+  try {
+    for (;;) {
+      const { data, error } = await queryCompletions((cols) =>
+        supabase!
+          .from('benefits_completions')
+          .select(cols)
+          .eq('site_code', site)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, from + PAGE - 1),
+      )
+      if (error) return { data: out, error: error.message || 'Could not read the records.' }
+      const batch = ((data || []) as CompletionDbRow[]).map(dbToCompletion)
+      if (!batch.length) break
+      out.push(...batch)
+      from += batch.length
+      onProgress?.(out.length)
+      if (from > 1_000_000) break
+    }
+  } catch (err) {
+    return { data: out, error: err instanceof Error ? err.message : 'Could not read the records.' }
+  }
+  return { data: out, error: null }
+}
+
+/** How many finished records are stored, and the oldest / newest date. */
+export async function countBenefitsCompletions(
+  siteCode: string,
+): Promise<{ count: number | null; oldest: string | null; newest: string | null; error: string | null }> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { count: null, oldest: null, newest: null, error: 'The server connection is not configured.' }
+  }
+  const site = siteCode.toLowerCase()
+  try {
+    const head = await supabase
+      .from('benefits_completions')
+      .select('id', { count: 'exact', head: true })
+      .eq('site_code', site)
+    if (head.error) return { count: null, oldest: null, newest: null, error: head.error.message }
+    const [o, n] = await Promise.all([
+      supabase.from('benefits_completions').select('created_at').eq('site_code', site).order('created_at', { ascending: true }).limit(1),
+      supabase.from('benefits_completions').select('created_at').eq('site_code', site).order('created_at', { ascending: false }).limit(1),
+    ])
+    return {
+      count: head.count ?? 0,
+      oldest: (o.data?.[0] as { created_at?: string } | undefined)?.created_at ?? null,
+      newest: (n.data?.[0] as { created_at?: string } | undefined)?.created_at ?? null,
+      error: null,
+    }
+  } catch (err) {
+    return { count: null, oldest: null, newest: null, error: err instanceof Error ? err.message : 'Could not read the count.' }
+  }
+}
+
+/**
+ * Permanently deletes ALL finished records of the admin's branch (done list only; ongoing patients,
+ * the activity log and insights data are not touched). Needs the database update (benefits_delete_all_done).
+ */
+export async function deleteAllBenefitsCompletions(): Promise<{
+  ok: boolean
+  deleted: number
+  error?: string
+  notReady?: boolean
+}> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { ok: false, deleted: 0, error: 'The server connection is not configured.' }
+  }
+  try {
+    const { data, error } = await supabase.rpc('benefits_delete_all_done')
+    if (error) {
+      const missing = error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')
+      return {
+        ok: false,
+        deleted: 0,
+        notReady: missing,
+        error: missing
+          ? 'The database update for this feature has not been run yet (supabase-update-18-data-cleanup.sql).'
+          : error.message || 'Could not delete the records.',
+      }
+    }
+    writeCompletionsLocal([])
+    return { ok: true, deleted: typeof data === 'number' ? data : Number(data) || 0 }
+  } catch (err) {
+    return { ok: false, deleted: 0, error: err instanceof Error ? err.message : 'Could not delete the records.' }
+  }
 }

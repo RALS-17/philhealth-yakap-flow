@@ -268,7 +268,9 @@ function BranchPicker() {
           <span>GCare <b>Benefits</b></span>
         </a>
         <nav className="lp-nav-links" aria-label="Sections">
+          <a href="#branches">Branches</a>
           <a href="#about">Features</a>
+          <a href="#privacy">Privacy</a>
         </nav>
       </header>
 
@@ -324,7 +326,7 @@ function BranchPicker() {
         </div>
       </section>
 
-      <section className="lp-section" id="branches">
+      <section className="lp-section lp3-branches" id="branches">
         <div className="lp-section-head lp-reveal">
           <span className="lp-kicker">Branches</span>
           <h2>Select your branch</h2>
@@ -338,17 +340,23 @@ function BranchPicker() {
                 key={b.code}
                 className="lp-card lp-reveal lp-zoom"
                 href={branchPath(b)}
+                aria-label={`Open ${b.name} workspace`}
                 style={{ transitionDelay: `${n * 80}ms` }}
               >
                 <div className="lp-card-media">
-                  {b.heroImage && <img src={`${base}${b.heroImage}`} alt="" loading="lazy" onError={hideOnError} />}
                   <span className="lp-card-initial" aria-hidden="true">GC</span>
+                  {b.heroImage && <img src={`${base}${b.heroImage}`} alt="" loading="lazy" onError={hideOnError} />}
+                  <span className="lp3-plate" aria-hidden="true">{b.code.toUpperCase()}</span>
+                  <span className="lp3-open"><i aria-hidden="true" />Open</span>
                 </div>
                 <div className="lp-card-body">
                   <div className="lp-card-title">
                     <span className="lp-card-org">{org}</span>
                     <strong className="lp-card-place">{place}</strong>
                   </div>
+                  <svg className="lp3-pulse" viewBox="0 0 160 22" preserveAspectRatio="none" aria-hidden="true">
+                    <path pathLength="1" d="M0 11 H52 L58 11 L64 3 L71 19 L77 7 L81 11 H160" fill="none" />
+                  </svg>
                   <span className="lp-card-go">
                     Open workspace
                     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -367,8 +375,9 @@ function BranchPicker() {
                 style={{ transitionDelay: `${(n + BRANCHES.length) * 80}ms` }}
               >
                 <div className="lp-card-media" aria-hidden="true">
-                  {b.heroImage && <img src={`${base}${b.heroImage}`} alt="" loading="lazy" onError={hideOnError} />}
                   <span className="lp-card-initial">GC</span>
+                  {b.heroImage && <img src={`${base}${b.heroImage}`} alt="" loading="lazy" onError={hideOnError} />}
+                  <span className="lp3-plate">{b.code.toUpperCase()}</span>
                 </div>
                 <div className="lp-card-body">
                   <div className="lp-card-title">
@@ -383,101 +392,139 @@ function BranchPicker() {
         </div>
       </section>
 
-      <section className="lp-section lp-about" id="about">
-        <div className="lp-section-head lp-reveal">
-          <span className="lp-kicker">Features</span>
+      <section className="lp-section lp2-inside" id="about">
+        <div className="lp2-head lp-reveal">
+          <span className="lp2-sign"><i aria-hidden="true">↳</i>Inside the workspace</span>
           <h2>Built for the front desk and the office</h2>
           <p>Everything staff and administrators need, in one calm workspace.</p>
         </div>
-        <div className="lp-bento">
-          <article className="lp-tile lp-tile-wide lp-reveal lp-from-left">
-            <div className="lp-tile-text">
-              <span className="lp-tile-tag">For administrators</span>
-              <h3>A live dashboard that compares</h3>
-              <p>Daily census with the previous period, timing, cancellations and insights, filtered by any date range.</p>
-            </div>
-            <svg className="lp-mini-chart" viewBox="0 0 320 110" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="lpFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#1d4ed8" stopOpacity="0.28" />
-                  <stop offset="1" stopColor="#1d4ed8" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M0 80 C30 60 50 30 80 44 S130 88 160 52 S215 14 245 40 S300 70 320 56 V110 H0 Z" fill="url(#lpFill)" />
-              <path className="lp-mc-prev" d="M0 90 C30 78 55 62 85 70 S135 92 165 74 S220 50 250 62 S300 84 320 72" fill="none" />
-              <path className="lp-mc-line" pathLength="1" d="M0 80 C30 60 50 30 80 44 S130 88 160 52 S215 14 245 40 S300 70 320 56" fill="none" />
-            </svg>
-          </article>
 
-          <article className="lp-tile lp-tile-tall lp-reveal lp-from-right">
-            <span className="lp-tile-tag">For staff</span>
-            <h3>Guided steps</h3>
-            <p>Follow each program to the end, and pause or resume any patient.</p>
-            <ol className="lp-steps">
-              <li className="done"><i>✓</i>Step 1</li>
-              <li className="done"><i>✓</i>Step 2</li>
-              <li className="done"><i>✓</i>Step 3</li>
-              <li className="now"><i>4</i>Step 4</li>
-              <li><i>5</i>Step 5</li>
+        <article className="lp2-feat">
+          <div className="lp2-feat-text lp-reveal lp-from-left">
+            <span className="lp2-role"><b>01</b>For administrators</span>
+            <h3>The whole branch at a glance</h3>
+            <p>A live dashboard that compares the day with the previous period, filtered by any date range.</p>
+            <ul className="lp2-list">
+              <li>Daily census, side by side with the last period</li>
+              <li>Turnaround time for every program</li>
+              <li>Why patients pause or cancel</li>
+            </ul>
+          </div>
+          <div className="lp2-monitor lp-reveal lp-from-right" role="img" aria-label="Sample dashboard showing patient count, average turnaround and cancellations">
+            <div className="lp2-mon-top">
+              <span><i className="lp2-rec" aria-hidden="true" />LIVE</span>
+              <span>CENSUS · THIS PERIOD VS PREVIOUS</span>
+            </div>
+            <div className="lp2-vitals">
+              <div className="lp2-vital v-green"><small>Patients</small><b>128</b><em>▲ 12%</em></div>
+              <div className="lp2-vital v-cyan"><small>Avg turnaround</small><b>3.4<u>d</u></b><em>▼ 0.6 d</em></div>
+              <div className="lp2-vital v-amber"><small>Cancelled</small><b>4</b><em>2 reasons</em></div>
+            </div>
+            <div className="lp2-scope">
+              <svg viewBox="0 0 600 110" preserveAspectRatio="none" aria-hidden="true">
+                <path className="lp2-prev" d="M0 78 C40 70 70 58 110 64 S170 84 210 68 S280 46 320 58 S390 80 430 66 S500 50 540 60 S580 72 600 66" fill="none" />
+                <path className="lp2-trace" pathLength="1" d="M0 70 H120 L134 70 L146 30 L160 98 L172 48 L180 70 H300 L314 70 L326 22 L342 98 L354 44 L362 70 H480 L494 70 L506 34 L520 92 L530 52 L538 70 H600" fill="none" />
+              </svg>
+              <span className="lp2-sweep" aria-hidden="true" />
+            </div>
+            <span className="lp2-sample">Sample view</span>
+          </div>
+        </article>
+
+        <article className="lp2-feat lp2-feat-flip">
+          <div className="lp2-feat-text lp-reveal lp-from-right">
+            <span className="lp2-role"><b>02</b>For staff</span>
+            <h3>Guided, one step at a time</h3>
+            <p>Each program is walked through to the end, so nothing is skipped. Not finished? Pause the patient and pick up later.</p>
+            <ul className="lp2-list">
+              <li>A clear next step on every screen</li>
+              <li>Pause and resume any patient</li>
+              <li>Works on the front-desk screen or a phone</li>
+            </ul>
+          </div>
+          <div className="lp2-path lp-reveal lp-from-left" role="img" aria-label="Sample progress through five steps, currently on step four">
+            <div className="lp2-track" aria-hidden="true"><span /></div>
+            <ol className="lp2-stations">
+              <li className="done"><i>✓</i><span>Step 1</span></li>
+              <li className="done"><i>✓</i><span>Step 2</span></li>
+              <li className="done"><i>✓</i><span>Step 3</span></li>
+              <li className="now"><i>4</i><span>Step 4</span><em className="lp2-here">You are here</em></li>
+              <li><i>5</i><span>Step 5</span></li>
             </ol>
-            <div className="lp-prog">
-              <span className="lp-prog-bar"><b style={{ width: '60%' }} /></span>
-              <span className="lp-prog-txt">60% done</span>
-            </div>
-          </article>
-
-          <article className="lp-tile lp-reveal lp-from-left" style={{ transitionDelay: '120ms' }}>
-            <span className="lp-tile-tag">Accountability</span>
-            <h3>Know who did what</h3>
-            <ul className="lp-log">
-              <li><span className="b b-green">Completed</span><i /></li>
-              <li><span className="b b-blue">Renamed</span><i /></li>
-              <li><span className="b b-red">Cancelled</span><i /></li>
-            </ul>
-          </article>
-
-          <article className="lp-tile lp-reveal lp-zoom" style={{ transitionDelay: '220ms' }}>
-            <span className="lp-tile-tag">Insights</span>
-            <h3>Understand why</h3>
-            <ul className="lp-bars">
-              <li><span style={{ width: '86%' }} /></li>
-              <li><span style={{ width: '58%' }} /></li>
-              <li><span style={{ width: '34%' }} /></li>
-            </ul>
-          </article>
-        </div>
-      </section>
-
-      <section className="lp-section lp-privacy" id="privacy">
-        <div className="lp-privacy-card lp-reveal lp-zoom">
-          <div className="lp-privacy-head">
-            <span className="lp-privacy-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M8.5 12.2l2.4 2.4 4.6-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </span>
-            <div>
-              <span className="lp-kicker">Data privacy</span>
-              <h2>{PRIVACY_NOTICE.title}</h2>
+            <div className="lp2-paused">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" /></svg>
+              <span>Paused patients wait in your list, ready to resume.</span>
             </div>
           </div>
-          <p className="lp-privacy-lead">{PRIVACY_NOTICE.lead}</p>
-          <ul className="lp-privacy-points">
-            {PRIVACY_NOTICE.points.map((x) => (
-              <li key={x.h}>
-                <strong>{x.h}</strong>
-                <span>{x.p}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="lp-privacy-note">{PRIVACY_NOTICE.note}</p>
+        </article>
+
+        <article className="lp2-feat">
+          <div className="lp2-feat-text lp-reveal lp-from-left">
+            <span className="lp2-role"><b>03</b>Accountability</span>
+            <h3>Know who did what</h3>
+            <p>Every completion, rename, pause and cancellation is recorded with the person and the time, so any record can be traced.</p>
+            <ul className="lp2-list">
+              <li>Recorded by the system from each sign-in</li>
+              <li>Visible to your branch administrators only</li>
+            </ul>
+          </div>
+          <div className="lp2-chart lp-reveal lp-from-right" role="img" aria-label="Sample activity log with time, entry and person">
+            <div className="lp2-chart-head" aria-hidden="true"><span>Time</span><span>Entry</span><span>By</span></div>
+            <ul>
+              <li><time>08:42</time><span className="lp2-act a-done">Completed</span><i className="lp2-redact" /><span className="lp2-who">Front desk</span></li>
+              <li><time>09:10</time><span className="lp2-act a-edit">Renamed</span><i className="lp2-redact lp2-redact-s" /><span className="lp2-who">Front desk</span></li>
+              <li><time>09:35</time><span className="lp2-act a-stop">Cancelled</span><i className="lp2-redact" /><span className="lp2-who">Admin</span></li>
+            </ul>
+            <span className="lp2-sample">Sample view · names hidden</span>
+          </div>
+        </article>
+      </section>
+
+      <section className="lp-section lp2-privacy" id="privacy">
+        <div className="lp2-priv lp-reveal">
+          <div className="lp2-priv-text">
+            <span className="lp2-sign"><i aria-hidden="true">↳</i>Data privacy</span>
+            <h2>{PRIVACY_NOTICE.title}</h2>
+            <p className="lp2-priv-lead">{PRIVACY_NOTICE.lead}</p>
+            <ol className="lp2-priv-points">
+              {PRIVACY_NOTICE.points.map((x) => (
+                <li key={x.h}>
+                  <strong>{x.h}</strong>
+                  <span>{x.p}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="lp2-priv-note">{PRIVACY_NOTICE.note}</p>
+          </div>
+          <div className="lp2-vault" aria-hidden="true">
+            <div className="lp2-vault-cap">{BRANCHES.length} branches · {BRANCHES.length} separate workspaces</div>
+            <div className="lp2-rooms">
+              {BRANCHES.map((b) => (
+                <div className="lp2-room" key={b.code}>
+                  <svg viewBox="0 0 24 24" width="20" height="20"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                  <b>{b.code.toUpperCase()}</b>
+                  <small>Own database</small>
+                </div>
+              ))}
+            </div>
+            <div className="lp2-vault-foot">No records cross between branches</div>
+          </div>
         </div>
       </section>
 
-      <section className="lp-cta lp-reveal lp-zoom">
-        <div>
-          <h2>Ready to get started?</h2>
-          <p>Pick your branch and sign in with your account.</p>
+      <section className="lp2-ticket-wrap lp-reveal">
+        <div className="lp2-ticket">
+          <div className="lp2-ticket-main">
+            <h2>Ready to check in?</h2>
+            <p>Pick your branch and sign in with your account.</p>
+            <a className="lp-btn lp-btn-primary" href="#branches">Choose your branch</a>
+          </div>
+          <div className="lp2-ticket-stub" aria-hidden="true">
+            <small>Now serving</small>
+            <b>001</b>
+            <span>GCare Benefits</span>
+          </div>
         </div>
-        <a className="lp-btn lp-btn-primary" href="#branches">Choose your branch</a>
       </section>
 
       <footer className="lp-footer lp-reveal">

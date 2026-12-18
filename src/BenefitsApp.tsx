@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  COMPLETION_EDIT_WINDOW_MS,
+  COMPLETION_EDIT_WINDOW_LABEL,
   canEditCompletion,
   CANCEL_REASONS,
   deleteBenefitsCompletion,
@@ -21,6 +21,7 @@ import {
   type BenefitsCompletion,
   type BenefitsSession,
   type BenefitsSnapshot,
+  type SameDayHit,
 } from './lib/benefitsStore'
 import SyncBadge from './SyncBadge'
 import { PausedListSkeleton } from './Skeletons'
@@ -851,6 +852,10 @@ export default function BenefitsApp({
     onConfirm: () => void | Promise<void>
   } | null>(null)
   const [infoModal, setInfoModal] = useState<string | null>(null)
+  /** Same patient name already recorded today: Cancel / Continue / Delete the old record. */
+  const [dupModal, setDupModal] = useState<{ label: string; hits: SameDayHit[] } | null>(null)
+  const [dupBusy, setDupBusy] = useState(false)
+  const [showAllRecent, setShowAllRecent] = useState(false)
   const [cancelModal, setCancelModal] = useState<{ id: string; label: string; reason: string; note: string } | null>(null)
   const [programSearch, setProgramSearch] = useState(restored?.programSearch ?? '')
   const [recentIds, setRecentIds] = useState<string[]>(() => readRecentPrograms(siteCode))
@@ -1066,7 +1071,7 @@ export default function BenefitsApp({
       setSessionMsg('Please enter the patient full name.')
       return
     }
-    // Warn (never block) when the same patient was already started today.
+    // Same patient already today? Ask: cancel, continue anyway, or delete the old record.
     void (async () => {
       let hits: Awaited<ReturnType<typeof findSameDayRecords>> = []
       try {
@@ -1078,25 +1083,26 @@ export default function BenefitsApp({
         proceedName(label)
         return
       }
-      const t = (iso: string) =>
-        new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
-      const lines = hits.slice(0, 4).map((h) =>
-        h.kind === 'completed'
-          ? `• Finished ${h.programName} at ${t(h.at)}${h.by ? ` (by ${h.by.split('@')[0]})` : ''}`
-          : `• Paused — ${h.programName} (last saved ${t(h.at)})`,
-      )
-      const hasPaused = hits.some((h) => h.kind === 'paused')
-      setConfirmModal({
-        title: 'Same patient already today',
-        message:
-          `"${label}" already has a record today:\n${lines.join('\n')}\n\n` +
-          (hasPaused
-            ? 'A paused case exists — you can Resume it from the list instead. Start a new one anyway?'
-            : 'Start another one anyway?'),
-        confirmLabel: 'Start anyway',
-        onConfirm: () => proceedName(label),
-      })
+      setDupModal({ label, hits })
     })()
+  }
+
+  /** Removes the older same-day record(s), then starts the new one. */
+  const deleteOldAndProceed = async () => {
+    if (!dupModal || dupBusy) return
+    const { label, hits } = dupModal
+    setDupBusy(true)
+    try {
+      for (const h of hits) {
+        if (h.completion) await deleteBenefitsCompletion(h.completion)
+        if (h.sessionId) await deleteBenefitsSession(h.sessionId)
+      }
+      await Promise.all([refreshPaused(), refreshRecentDone()])
+    } finally {
+      setDupBusy(false)
+    }
+    setDupModal(null)
+    proceedName(label)
   }
 
   const proceedName = (label: string) => {
@@ -1464,10 +1470,10 @@ This will mark the case as Done.`,
     })()
   }
 
-  /** Correct the name on a just-finished record (30-minute window). */
+  /** Correct the name on a just-finished record (24-hour window). */
   const openRename = (c: BenefitsCompletion) => {
     if (!canEditCompletion(c)) {
-      setInfoModal('The 30-minute edit window for this record has passed.')
+      setInfoModal('The 24-hour edit window for this record has passed.')
       return
     }
     setRenameModal({ target: c, value: c.patient_name })
@@ -1480,7 +1486,7 @@ This will mark the case as Done.`,
     if (!name) return
     if (!canEditCompletion(target)) {
       setRenameModal(null)
-      setInfoModal('The 30-minute edit window for this record has passed.')
+      setInfoModal('The 24-hour edit window for this record has passed.')
       return
     }
     setRenameModal(null)
@@ -1504,7 +1510,7 @@ This will mark the case as Done.`,
   /** Puts a just-finished record back to its last step so it can be corrected. */
   const reopenCompletion = (c: BenefitsCompletion) => {
     if (!canEditCompletion(c)) {
-      setInfoModal('The 30-minute edit window for this record has passed.')
+      setInfoModal('The 24-hour edit window for this record has passed.')
       return
     }
     const prog = PROGRAMS.find((x) => x.id === c.program_id)
@@ -1648,6 +1654,64 @@ The finished record is removed and the patient goes back to the last step. Finis
           </div>
         </div>
       )}
+      {dupModal && (() => {
+        const t = (iso: string) =>
+          new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
+        const many = dupModal.hits.length > 1
+        return (
+          <div className="ben-modal-overlay" role="presentation" onClick={() => !dupBusy && setDupModal(null)}>
+            <div
+              className="ben-modal ben-dup-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ben-dup-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 id="ben-dup-title">Same name already today</h3>
+              <p className="ben-modal-message">
+                &ldquo;{dupModal.label}&rdquo; already {many ? 'has records' : 'has a record'} today:
+              </p>
+              <ul className="ben-dup-list">
+                {dupModal.hits.slice(0, 5).map((h, i) => (
+                  <li key={i}>
+                    <strong>{h.kind === 'completed' ? 'Finished' : 'Paused'}</strong> &middot; {h.programName}
+                    <span>
+                      {h.kind === 'completed' ? `at ${t(h.at)}` : `last saved ${t(h.at)}`}
+                      {h.by ? ` · ${h.by.split('@')[0]}` : ''}
+                    </span>
+                  </li>
+                ))}
+                {dupModal.hits.length > 5 && <li>+ {dupModal.hits.length - 5} more</li>}
+              </ul>
+              <p className="ben-dup-hint">
+                Choose <b>Continue</b> to keep the old {many ? 'records' : 'record'} and add a new one,
+                or <b>Delete old {many ? 'records' : 'record'}</b> to replace {many ? 'them' : 'it'}. A deleted
+                record cannot be brought back.
+              </p>
+              <div className="ben-modal-actions ben-dup-actions">
+                <button type="button" className="btn btn-outline" disabled={dupBusy} onClick={() => setDupModal(null)}>
+                  <span>Cancel</span>
+                </button>
+                <button type="button" className="btn btn-outline ben-modal-danger" disabled={dupBusy} onClick={() => void deleteOldAndProceed()}>
+                  <span>{dupBusy ? 'Deleting…' : many ? 'Delete old records' : 'Delete old record'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-green"
+                  disabled={dupBusy}
+                  onClick={() => {
+                    const label = dupModal.label
+                    setDupModal(null)
+                    proceedName(label)
+                  }}
+                >
+                  <span>Continue</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       {infoModal && (
         <div className="ben-modal-overlay" role="presentation" onClick={() => setInfoModal(null)}>
           <div
@@ -1883,11 +1947,11 @@ The finished record is removed and the patient goes back to the last step. Finis
                 <h3 className="session-hub-heading">
                   Recently completed
                   <span className="ben-recent-note">
-                    last {COMPLETION_EDIT_WINDOW_MS / 60000} min · fix a mistake
+                    last {COMPLETION_EDIT_WINDOW_LABEL} · fix a mistake
                   </span>
                 </h3>
                 <ul className="ben-recent-list">
-                  {recentDone.filter(canEditCompletion).map((c) => (
+                  {recentDone.filter(canEditCompletion).slice(0, showAllRecent ? 50 : 6).map((c) => (
                     <li key={c.id} className="ben-recent-item">
                       <div className="ben-recent-info">
                         <strong>{c.patient_name}</strong>
@@ -1914,6 +1978,19 @@ The finished record is removed and the patient goes back to the last step. Finis
                     </li>
                   ))}
                 </ul>
+                {recentDone.filter(canEditCompletion).length > 6 && (
+                  <button
+                    type="button"
+                    className="btn btn-outline ben-recent-more"
+                    onClick={() => setShowAllRecent((v) => !v)}
+                  >
+                    <span>
+                      {showAllRecent
+                        ? 'Show fewer'
+                        : `Show all (${recentDone.filter(canEditCompletion).length})`}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -3155,7 +3232,7 @@ The finished record is removed and the patient goes back to the last step. Finis
             {lastCompleted && canEditCompletion(lastCompleted) && (
               <div className="ben-edit-window">
                 <p>
-                  Made a mistake? For {COMPLETION_EDIT_WINDOW_MS / 60000} minutes you can fix this
+                  Made a mistake? For {COMPLETION_EDIT_WINDOW_LABEL} you can fix this
                   record.
                 </p>
                 <div className="action-row">

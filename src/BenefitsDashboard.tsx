@@ -10,6 +10,7 @@ import {
 } from 'react'
 import {
   extendBenefitsSession,
+  fetchAllBenefitsCompletions,
   fetchBenefitsCompletions,
   fetchBenefitsEvents,
   formatBenefitsDisplayPath,
@@ -42,6 +43,8 @@ import { AreaChart, Heatmap, Lollipop, OutcomeBar } from './AdminCharts'
 import SyncBadge from './SyncBadge'
 import UsersAdmin from './UsersAdmin'
 import ActivityLog from './ActivityLog'
+import SettingsPage from './SettingsPage'
+import { exportCompletedToExcel } from './lib/benefitsExport'
 import Icon from './AdminIcons'
 
 type Props = {
@@ -51,8 +54,8 @@ type Props = {
   siteName?: string
 }
 
-type AdminPage = 'dashboard' | 'patients' | 'insights' | 'activity' | 'users'
-const ADMIN_PAGES: AdminPage[] = ['dashboard', 'patients', 'insights', 'activity', 'users']
+type AdminPage = 'dashboard' | 'patients' | 'insights' | 'activity' | 'users' | 'settings'
+const ADMIN_PAGES: AdminPage[] = ['dashboard', 'patients', 'insights', 'activity', 'users', 'settings']
 
 /** The page is kept in the address, e.g. #benefits-monitor/patients/done, so a refresh stays put. */
 function readAdminRoute(): { page: AdminPage; tab: 'ongoing' | 'done' } {
@@ -394,6 +397,7 @@ export default function BenefitsDashboard({
   )
 
   const searchQ = listSearch.trim().toLowerCase()
+  const adminInitial = ((adminEmail || 'Admin').trim()[0] || 'A').toUpperCase()
 
   const timing = useMemo(() => timingByProgram(filtered), [filtered])
   const monthEvents = useMemo(
@@ -474,6 +478,47 @@ export default function BenefitsDashboard({
       return name.includes(searchQ) || prog.includes(searchQ) || path.includes(searchQ)
     })
   }, [sessions, searchQ, span])
+
+  const [exporting, setExporting] = useState(false)
+  const [exportMsg, setExportMsg] = useState<string | null>(null)
+  /** Downloads the Done list (with the current date filter and search) as an Excel file. */
+  const downloadDone = async () => {
+    if (exporting) return
+    setExporting(true)
+    setExportMsg(null)
+    try {
+      let list = searchedDone
+      // The screen only holds the newest 2000 records; read everything when there may be more.
+      if (rows.length >= 2000) {
+        const res = await fetchAllBenefitsCompletions(siteCode)
+        if (res.error) {
+          setExportMsg('Could not read all records. Please try again.')
+          return
+        }
+        list = res.data
+          .filter((r) => inSpan(r.created_at, span))
+          .filter((r) => {
+            if (!searchQ) return true
+            return (
+              (r.patient_name || '').toLowerCase().includes(searchQ) ||
+              (r.program_name || r.program_id || '').toLowerCase().includes(searchQ) ||
+              (r.path || '').toLowerCase().includes(searchQ)
+            )
+          })
+      }
+      if (!list.length) {
+        setExportMsg('There are no completed records in this list to download.')
+        return
+      }
+      exportCompletedToExcel(list, {
+        siteName,
+        adminEmail,
+        scope: `Done list · ${periodLabel}${searchQ ? ` · search "${listSearch.trim()}"` : ''}`,
+      })
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const searchedDone = useMemo(() => {
     const base = filtered
@@ -656,14 +701,16 @@ export default function BenefitsDashboard({
               aria-expanded={profileOpen}
               aria-haspopup="menu"
             >
-              <span className="dash-avatar">A</span>
-              <div className="dash-user-meta">
-                <span className="dash-user-name">{adminEmail || 'Admin'}</span>
-                <span className="dash-user-role">BENEFITS ADMIN</span>
-              </div>
+              <span className="dash-avatar dash-avatar-icon" aria-hidden="true">
+                <Icon name="user" size={16} />
+              </span>
+              <span className="dash-initial" title={adminEmail || 'Admin'}>
+                {adminInitial}
+              </span>
               <span className="dash-profile-caret" aria-hidden="true">
                 ▾
               </span>
+              <span className="sr-only">Account menu for {adminEmail || 'Admin'}</span>
             </button>
             {profileOpen && (
               <>
@@ -674,23 +721,38 @@ export default function BenefitsDashboard({
                 />
                 <div className="dash-profile-dropdown" role="menu">
                   <div className="dash-profile-head">
-                    <span className="dash-avatar dash-avatar-lg">A</span>
+                    <span className="dash-avatar dash-avatar-lg dash-avatar-icon" aria-hidden="true">
+                      <Icon name="user" size={20} />
+                    </span>
                     <div>
                       <strong>{adminEmail || 'Admin'}</strong>
-                      <em>Benefits Programs</em>
+                      <em>Benefits Admin</em>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    className="dash-profile-item dash-profile-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileOpen(false)
+                      setAdminPage('settings')
+                    }}
+                  >
+                    <Icon name="settings" size={16} />
+                    <span>Settings</span>
+                  </button>
                   {onLogout && (
                     <button
                       type="button"
-                      className="dash-profile-item dash-profile-logout"
+                      className="dash-profile-item dash-profile-row dash-profile-logout"
                       role="menuitem"
                       onClick={() => {
                         setProfileOpen(false)
                         onLogout()
                       }}
                     >
-                      Log out
+                      <Icon name="logout" size={16} />
+                      <span>Log out</span>
                     </button>
                   )}
                 </div>
@@ -993,6 +1055,15 @@ export default function BenefitsDashboard({
 
       {adminPage === 'users' && <UsersAdmin siteName={locationLabel} />}
 
+      {adminPage === 'settings' && (
+        <SettingsPage
+          siteCode={siteCode}
+          siteName={siteName}
+          adminEmail={adminEmail}
+          onDataChanged={() => void load()}
+        />
+      )}
+
       {adminPage === 'activity' && <ActivityLog siteCode={siteCode} siteName={locationLabel} />}
 
       {adminPage === 'insights' && (
@@ -1265,8 +1336,21 @@ export default function BenefitsDashboard({
                   aria-label="Search patients by name or program"
                 />
                 <button type="button" className="dash-btn-primary" onClick={() => void load()}><Icon name="refresh" size={15} /><span>Refresh</span></button>
+                {patientListTab === 'done' && (
+                  <button
+                    type="button"
+                    className="dash-btn-primary dash-btn-excel"
+                    disabled={exporting || searchedDone.length === 0}
+                    onClick={() => void downloadDone()}
+                    title="Download this list (with the date filter and search) as an Excel file"
+                  >
+                    <Icon name="download" size={15} />
+                    <span>{exporting ? 'Preparing…' : 'Download Excel'}</span>
+                  </button>
+                )}
               </div>
             </div>
+            {exportMsg && <div className="dash-export-msg" role="status">{exportMsg}</div>}
           </div>
 
           <main className="dash-main dash-main-patients">

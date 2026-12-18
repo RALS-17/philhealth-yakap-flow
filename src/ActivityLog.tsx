@@ -20,6 +20,7 @@ const LABEL: Record<string, string> = {
   complete: 'Completed',
   rename: 'Renamed',
   delete: 'Deleted',
+  bulk_delete: 'Data cleared',
   pause: 'Paused',
   cancel: 'Cancelled',
   reopen: 'Reopened',
@@ -64,6 +65,8 @@ function detailText(r: BenefitsAuditEntry): string {
     case 'pause':
     case 'reopen':
       return d.step_index !== undefined && d.step_index !== null ? `Step ${Number(d.step_index) + 1}` : ''
+    case 'bulk_delete':
+      return `${Number(d.records ?? 0).toLocaleString()} completed records deleted (yearly clean-up)`
     case 'delete':
       return d.completed_by ? `Originally completed by ${str(d.completed_by).split('@')[0]}` : ''
     case 'user_create':
@@ -107,7 +110,7 @@ export default function ActivityLog({ siteCode, siteName }: { siteCode: string; 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return collapseReopens(rows).filter((r) => {
-      if (filter === 'user' ? !r.action.startsWith('user_') : filter !== 'all' && r.action !== filter) return false
+      if (filter === 'user' ? !r.action.startsWith('user_') : filter !== 'all' && r.action !== filter && !(filter === 'delete' && r.action === 'bulk_delete')) return false
       if (!needle) return true
       return [r.patient_name, r.actor_email, r.program_name, detailText(r)].some((v) => (v || '').toLowerCase().includes(needle))
     })
